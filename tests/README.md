@@ -38,6 +38,8 @@ No dependencies — plain Node.
 | `11-machines.js` | The Machine page reads the Build recipe without changing it; the xBloom card uses its own 1–80 grind scale, the 18g dose limit and recipe temperatures up to 95°C; no English ON/OFF in Arabic |
 | `12-pulsar.js` | On the Pulsar every brew style keeps its own pour instructions; Everyday (hot) follows Jonathan Gagné's recipe: valve-open 3× bloom, open at 0:30, pulses under 1cm that add up exactly, about 3:30 at 20g |
 | `13-scan.js` | The bag scanner reads origin, process, roast, roast date and notes from English and Arabic label text, ignores "honey" as a tasting note and best-before dates, and finds nothing in unrelated text |
+| `14-cupsize.js` | Cup-size mode lands within 4ml of the chosen drink size for every brewer, brew style and serve; the QR code has a valid structure |
+| `15-community.js` | Recipes match what other brewers publish: xBloom grind, temperature, bloom and Studio/Original model; Hoffmann Classic at 1:16.7; AeroPress near 1:15 with a 2-minute steep |
 
 `harness.js` loads the engine and holds the shared constants; it isn't a test itself.
 

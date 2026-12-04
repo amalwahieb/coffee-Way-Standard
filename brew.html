@@ -863,19 +863,22 @@ function machinePanel(){
     b+=mrow(P("Grinder","المطحنة"),P("ON","تشغيل"));
     b+=mrow(P("Brewer","القمع"),"Omni");
     b+=mrow(P("Dose","الكمية"),rec.dose+P("g","غ")+((state.dose>rec.dose)?P(" — your Build dose is "+state.dose+"g; the xBloom takes up to "+rec.dose+"g"," — كميتك في التحضير "+state.dose+"غ؛ إكس بلوم يتحمل حتى "+rec.dose+"غ"):""));
-    b+=mrow(P("Coffee : Water Ratio","نسبة القهوة للماء"),(function(){var _mw=(rec.iceWeight>0&&rec.brewWater)?rec.brewWater:rec.totalWater;return "1:"+(Math.round((_mw/rec.dose)*2)/2)+" ("+mVol(_mw)+P("ml","مل")+(rec.iceWeight>0?P(" of hot water"," ماء ساخن"):"")+")";})());
+    b+=mrow(P("Coffee : Water Ratio","نسبة القهوة للماء"),(function(){var _mw=(rec.iceWeight>0&&rec.brewWater)?rec.brewWater:rec.totalWater;var _r2=Math.round((_mw/rec.dose)*2)/2;return "1:"+_r2+" ("+(Math.round(rec.dose*_r2*10)/10)+P("ml","مل")+(rec.iceWeight>0?P(" of hot water"," ماء ساخن"):"")+")";})());
     b+=mrow(P("Grind Size","درجة الطحن"),P("start ~"+rec.grindNumber+", dial by taste","ابدأ ~"+rec.grindNumber+" واضبط بالتذوق"));
     b+=mrow(P("Grinder Speed","سرعة المطحنة"),"120 RPM");
     var fr=3.5;
     var mpours=rec.pours.filter(function(x){return !x.noAmt;});
     var _xbP=[];XB_LAST=null;
+    // xBloom requires the pours to add up to dose x ratio, so the last pour takes up the difference.
+    var _xbW=(rec.iceWeight>0&&rec.brewWater)?rec.brewWater:rec.totalWater,_xbR=Math.round((_xbW/rec.dose)*2)/2,_xbT=Math.round(rec.dose*_xbR*10)/10;
+    var _xbV=mpours.map(function(pp){return +mVol(pp.pour>0?pp.pour:pp.cum);});var _xbO=0;for(var _i=0;_i<_xbV.length-1;_i++)_xbO+=_xbV[_i];if(_xbV.length&&_xbT-_xbO>=5)_xbV[_xbV.length-1]=Math.round((_xbT-_xbO)*10)/10;
     b+='<div class="msec mpours-h"><span>'+P("Pours","الصبات")+'</span><span class="mflow">'+P("Flow rate "+fr+" ml/s for all","معدل التدفق "+fr+" ml/s للكل")+'</span></div><div class="mtbl" role="table"><div class="mtr mth" role="row"><span role="columnheader">'+P("Step","الخطوة")+'</span><span role="columnheader">'+P("Volume","الحجم")+'</span><span role="columnheader">'+P("Temp","الحرارة")+'</span><span role="columnheader">'+P("Pause","التوقف")+'</span><span role="columnheader">'+P("Pattern","النمط")+'</span></div>';
     for(var q=0;q<mpours.length;q++){
       var pp=mpours[q];var nxt=mpours[q+1];
       var dur=pp.pour>0?pp.pour/fr:pp.cum/fr;
       var pause=nxt?Math.max(0,Math.round(nxt.t-pp.t-dur)):5;
-      _xbP.push({volume:mVol(pp.pour>0?pp.pour:pp.cum),temp:Math.round(tAt(q,mpours.length)/msp.t)*msp.t,flow:fr,pause:pause,pattern:q===0?1:2});
-      b+='<div class="mtr" role="row"><span role="cell" class="mstep">'+(q===0?P("Bloom","الترطيب"):plab(pp.label))+'</span><span role="cell" class="mvol">'+mVol(pp.pour>0?pp.pour:pp.cum)+P("ml","مل")+'</span><span role="cell">'+tFmt(tAt(q,mpours.length))+'</span><span role="cell">'+pause+P("s"," ث")+'</span><span role="cell" class="mpat">'+(q===0?P("Centered","مركزي"):P("Spiral","لولبي"))+'</span></div>';
+      _xbP.push({volume:_xbV[q],temp:Math.round(tAt(q,mpours.length)/msp.t)*msp.t,flow:fr,pause:pause,pattern:q===0?1:2});
+      b+='<div class="mtr" role="row"><span role="cell" class="mstep">'+(q===0?P("Bloom","الترطيب"):plab(pp.label))+'</span><span role="cell" class="mvol">'+_xbV[q]+P("ml","مل")+'</span><span role="cell">'+tFmt(tAt(q,mpours.length))+'</span><span role="cell">'+pause+P("s"," ث")+'</span><span role="cell" class="mpat">'+(q===0?P("Centered","مركزي"):P("Spiral","لولبي"))+'</span></div>';
     }
     b+='</div>';
     XB_LAST={name:"CWS "+(state.kind==="single"?((ORIGINS.find(function(o){return o.id===state.origin})||{}).label||""):"Blend").split(" ")[0]+" "+rec.dose+"g",dose:rec.dose,ratio:(function(){var _mw=(rec.iceWeight>0&&rec.brewWater)?rec.brewWater:rec.totalWater;return Math.round((_mw/rec.dose)*2)/2;})(),grind:parseFloat(rec.grindNumber),model:1,pours:_xbP};

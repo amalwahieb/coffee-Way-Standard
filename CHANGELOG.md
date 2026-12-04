@@ -1,7 +1,7 @@
 ## 2.14.1
 
 - Brew styles reordered: Everyday and Classic (Hoffmann) on the first row, the two Kasuya 4:6
-  styles together on the second. Recipes unchanged.
+  styles together on the second (Sweeter first, then Fruity). Recipes unchanged.
 
 ## 2.14.0
 

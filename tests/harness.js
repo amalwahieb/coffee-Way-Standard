@@ -98,6 +98,9 @@ function load() {
   module.exports.clearLibrary  = () => { LIBRARY.length = 0; };
   module.exports.getActiveBag  = () => activeBagId;
   module.exports.defaults      = () => JSON.parse(JSON.stringify(STATE_DEFAULTS));
+  // bag scanner (paste text from iPhone Live Text)
+  module.exports.readBag       = readBag;
+  module.exports.xbLast        = () => XB_LAST;
   loaded = true;
   return module.exports;
 }

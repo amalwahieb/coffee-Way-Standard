@@ -77,5 +77,15 @@ if (/OFF|ON\b/.test(H.machinePanel().replace(/<[^>]+>/g, " ").replace(/RPM|Omni|
   R.flag("arabic", "machine card shows ON/OFF in English");
 H.setLang("en");
 
+// "Open in the xBloom app": xBloom refuses a recipe unless the pours add up exactly
+// to dose x ratio, so the last pour takes up the difference and stays a real pour.
+["hot", "iced"].forEach(sv => H.GOALS.forEach(g => [8, 12, 15, 18].forEach(d => {
+  Object.keys(st).forEach(k => delete st[k]); Object.assign(st, keep, { serve: sv, goal: g.id, dose: d, machine: "xbloom" });
+  H.machinePanel(); const x = H.xbLast(); R.count();
+  if (!x) { R.flag("xbloom-send", sv + "/" + g.id + "/" + d + "g: nothing to send"); return; }
+  const sum = Math.round(x.pours.reduce((a, p) => a + p.volume, 0) * 10) / 10, want = Math.round(x.dose * x.ratio * 10) / 10;
+  if (Math.abs(sum - want) > 0.01) R.flag("xbloom-send", sv + "/" + g.id + "/" + d + "g: pours " + sum + "ml, dose x ratio " + want + "ml");
+  if (x.pours.some(p => p.volume < 5)) R.flag("xbloom-send", sv + "/" + g.id + "/" + d + "g: a pour under 5ml");
+})));
 Object.keys(st).forEach(k => delete st[k]); Object.assign(st, keep);
 process.exit(R.done("xBloom: dose 5-18g, recipes up to 95C"));

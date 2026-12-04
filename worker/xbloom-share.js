@@ -125,21 +125,26 @@ async function mint(r, env) {
       isEnableVibrationAfter: 2,
     }))),
   };
-  // Try the recipe as it is; if xBloom refuses, log in again once (token may have
-  // expired); if it still refuses a half-step ratio, send the nearest whole ratio.
-  const tries = [payload];
-  if (!Number.isInteger(payload.grandWater)) tries.push({ ...payload, grandWater: Math.round(payload.grandWater) });
+  // xBloom checks that the pours add up exactly to dose x ratio. Make the last pour
+  // absorb the difference: first at the recipe's own ratio, then at the nearest whole
+  // ratio with whole millilitres.
+  const fit = (ratio) => {
+    const pours = JSON.parse(payload.pourDataJSONStr);
+    const target = Math.round(r.dose * ratio * 10) / 10;
+    const others = pours.slice(0, -1).reduce((t, p) => t + p.volume, 0);
+    const last = Math.round((target - others) * 10) / 10;
+    if (last < 5) return null;
+    pours[pours.length - 1].volume = last;
+    return { ...payload, grandWater: ratio, pourDataJSONStr: JSON.stringify(pours) };
+  };
+  const tries = [fit(r.ratio), fit(Math.round(r.ratio))].filter(Boolean);
   let added = null;
   for (let t = 0; t < tries.length; t++) {
+    const water = JSON.parse(tries[t].pourDataJSONStr).reduce((x, p) => x + p.volume, 0);
     added = await authed("tuRecipeAdd.tuhtml", tries[t], env);
-    if (added && added.result === "success" && added.tableId) break;
-    console.error("add attempt " + (t + 1) + " refused:", added && added.result, "|", added && added.info, "| ratio", tries[t].grandWater);
-    if (t === 0) {
-      session = null;
-      added = await authed("tuRecipeAdd.tuhtml", tries[t], env);
-      if (added && added.result === "success" && added.tableId) break;
-      console.error("add attempt 1 after new login refused:", added && added.result, "|", added && added.info);
-    }
+    if ((!added || added.result !== "success") && t === 0) { session = null; added = await authed("tuRecipeAdd.tuhtml", tries[t], env); }
+    if (added && added.result === "success" && added.tableId) { console.log("add ok: ratio " + tries[t].grandWater + ", water " + water + "ml"); break; }
+    console.error("add attempt " + (t + 1) + " refused (ratio " + tries[t].grandWater + ", water " + water + "ml):", added && added.result, "|", added && added.info);
   }
   if (!added || added.result !== "success" || !added.tableId) throw new Error("add: " + (added && added.result) + " | " + (added && added.info));
   const listed = await authed("tuMyTeaRecipeCreated.tuhtml", { pageNumber: 1, countPerPage: 30, adaptedModel: r.model }, env);

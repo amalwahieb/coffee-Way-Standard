@@ -1,3 +1,29 @@
+## 2.13.0
+
+New design. Recipes are unchanged: all 5,400 tested combinations give the same numbers as 2.12.3.
+
+- One modern look across every screen: one font family, one highlight colour, rounded
+  controls, no emoji icons, readable labels instead of tiny uppercase.
+- Build page in three titled sections (Setup, The coffee, Your brew). The coffee can be
+  hidden to a one-line summary. Brew styles sit two per row.
+- Live recipe bar (dose, water, temperature, grind, Start) pinned while you change
+  settings; it hides itself once the recipe is on screen.
+- Recipe in dark: large grind card, tiles for temperature, water and ratio, pours as cards,
+  brewing notes as one tabbed card (red warnings always shown), compact share buttons.
+- Scan the bag: take or choose a photo of the label; the phone reads it (English and Arabic,
+  free, on-device) and fills origin, process, roast, roast date and tasting notes after you
+  check them. Pasting the text stays as a fallback.
+- Learn: a "For your coffee" card, and topics as swipeable cards, one idea per card.
+- Machine: xBloom pours as one table. "Open in the xBloom app" sends the recipe to xBloom
+  through the cws-xbloom server and opens it in the xBloom app; the last pour absorbs the
+  small difference so the pours add up to dose x ratio, as xBloom requires.
+- The previous design stays available at classic.html (no update prompts there).
+- Arabic shows brew time ranges in the right order.
+
+Tests
+- 13-scan.js: seven English and Arabic labels, honey-as-note, best-before dates, noise.
+- 11-machines.js: xBloom pours add up to dose x ratio for hot and iced, every style.
+
 ## 2.12.3
 
 Pulsar Everyday follows Jonathan Gagné's recipe.

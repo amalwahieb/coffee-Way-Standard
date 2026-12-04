@@ -1,4 +1,4 @@
 {
-  "version": "2.12.3",
-  "notes": "Pulsar Everyday follows Jonathan Gagné's recipe in one Pulses step; no temperature reaches 100C."
+  "version": "2.13.0",
+  "notes": "New design: live recipe bar, bag scanner, swipeable Learn, Open in the xBloom app."
 }

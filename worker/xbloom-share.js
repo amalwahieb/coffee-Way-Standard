@@ -43,6 +43,11 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/" && request.method === "GET") return reply({ ok: true, service: "cws-xbloom" }, 200, cors);
+    if (url.pathname === "/hubstats" && request.method === "GET") {
+      if (limited("stats:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
+      try { return reply(await hubStats(url.searchParams), 200, cors); }
+      catch (e) { return reply({ error: "hub_failed", detail: String(e && e.message) }, 502, cors); }
+    }
     if (url.pathname !== "/xbloom" || request.method !== "POST") return reply({ error: "not_found" }, 404, cors);
     if (origin && !ALLOWED_ORIGINS.includes(origin) && origin !== "null") return reply({ error: "origin" }, 403, cors);
     if (!env.XBLOOM_EMAIL || !env.XBLOOM_PASSWORD) return reply({ error: "not_configured" }, 503, cors);
@@ -211,3 +216,56 @@ function b64urlToBigInt(s) {
 function bytesToBigInt(a) { let h = ""; for (const x of a) h += x.toString(16).padStart(2, "0"); return BigInt("0x" + (h || "0")); }
 function bigIntToBytes(v, len) { let h = v.toString(16); h = h.padStart(len * 2, "0"); const a = new Uint8Array(len); for (let i = 0; i < len; i++) a[i] = parseInt(h.substr(i * 2, 2), 16); return a; }
 function modPow(b, e, m) { let r = 1n; b %= m; while (e > 0n) { if (e & 1n) r = (r * b) % m; e >>= 1n; b = (b * b) % m; } return r; }
+
+// ---- Read-only statistics from xBloom's public community catalogue (no login, no account use) ----
+const HUB = "https://collective-api.xbloom.com";
+async function hubPost(path, body) {
+  const res = await fetch(HUB + path, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+  const j = await res.json();
+  if (!j || j.code !== 200) throw new Error("hub " + path + " " + (j && j.code) + " " + (j && j.msg));
+  return j.data;
+}
+const med = (a) => { const b = a.filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!b.length) return null; const m = b.length >> 1; return b.length % 2 ? b[m] : Math.round(((b[m - 1] + b[m]) / 2) * 100) / 100; };
+const q = (a, p) => { const b = a.filter((x) => typeof x === "number" && isFinite(x)).sort((x, y) => x - y); if (!b.length) return null; return b[Math.min(b.length - 1, Math.floor(p * b.length))]; };
+const procKey = (p) => { const s = (Array.isArray(p) ? p.join(" ") : String(p || "")).toLowerCase(); if (!s) return "unknown"; if (s.includes("decaf")) return "decaf"; if (s.includes("anaerob") || s.includes("carbonic")) return "anaerobic"; if (s.includes("infus") || s.includes("co-ferm") || s.includes("coferm")) return "co-ferment"; if (s.includes("honey")) return "honey"; if (s.includes("natural") || s.includes("dry")) return "natural"; if (s.includes("wash") || s.includes("wet")) return "washed"; return "other"; };
+function summarise(rows) {
+  return { n: rows.length, ratio: [q(rows.map((r) => r.grandWater), 0.25), med(rows.map((r) => r.grandWater)), q(rows.map((r) => r.grandWater), 0.75)],
+    grind: [q(rows.map((r) => r.grinderSize), 0.25), med(rows.map((r) => r.grinderSize)), q(rows.map((r) => r.grinderSize), 0.75)],
+    dose: med(rows.map((r) => r.dose)), pours: med(rows.map((r) => r.pourCount)), rpm: med(rows.map((r) => r.rpm)) };
+}
+async function hubStats(params) {
+  const part = params.get("part") || "list";
+  const machine = params.get("machine") === "original" ? "J20" : "J15";
+  if (part === "list") {
+    const rows = []; let total = 0;
+    for (let page = 1; page <= 45; page++) {
+      const d = await hubPost("/communityRecipe/index/page", { pageIndex: page, pageSize: 100, recipeType: 1 });
+      total = d.total || total; (d.list || []).forEach((r) => rows.push(r));
+      if (!d.list || !d.list.length || page >= (d.totalPage || 0)) break;
+    }
+    const out = { total, fetched: rows.length, machines: {}, cupTypes: {} };
+    rows.forEach((r) => { out.machines[r.model] = (out.machines[r.model] || 0) + 1; out.cupTypes[r.cupType] = (out.cupTypes[r.cupType] || 0) + 1; });
+    for (const m of Object.keys(out.machines)) {
+      const mr = rows.filter((r) => r.model === m && r.grandWater > 11);  // ratio above 1:11 = hot recipes
+      const iced = rows.filter((r) => r.model === m && r.grandWater > 0 && r.grandWater <= 11);
+      const g = { all_hot: summarise(mr), iced_or_strong: summarise(iced), byRoast: {}, byProcess: {} };
+      [1, 2, 3, 4, 5].forEach((k) => { g.byRoast[k] = summarise(mr.filter((r) => r.roast === k)); });
+      ["washed", "natural", "honey", "anaerobic", "co-ferment", "decaf", "other", "unknown"].forEach((k) => { g.byProcess[k] = summarise(mr.filter((r) => procKey(r.process) === k)); });
+      out[m] = g;
+    }
+    return out;
+  }
+  // part=detail&page=N: 40 recipes from list page N with their pour plans (temperatures, bloom, pauses)
+  const page = Math.max(1, Math.min(200, parseInt(params.get("page") || "1", 10) || 1));
+  const d = await hubPost("/communityRecipe/index/page", { pageIndex: page, pageSize: 40, recipeType: 1, machineList: [machine] });
+  const list = d.list || [];
+  const rows = await Promise.all(list.map(async (r) => {
+    try {
+      const det = await hubPost("/communityRecipe/recipe/detail", { id: r.communityRecipeId, type: 1 });
+      const p = det.pourList || [];
+      return [r.roast || 0, procKey(r.process), r.grandWater, r.dose, r.grinderSize, p.length, p.map((x) => Math.round(x.temperature)).join("/"),
+        p.length ? Math.round(p[0].volume) : null, p.length ? Math.round(p[0].pausing) : null, Math.round(p.reduce((t, x) => t + (x.pausing || 0), 0)), r.cupType];
+    } catch (e) { return null; }
+  }));
+  return { machine, page, columns: "roast,process,ratio,dose,grind,pours,temps,bloomMl,bloomPauseS,totalPauseS,cupType", rows: rows.filter(Boolean) };
+}

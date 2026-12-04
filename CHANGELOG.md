@@ -1,3 +1,9 @@
+## 2.13.1
+
+- "Open in the xBloom app" works in the iPhone (Scriptable) app: the page there has no web
+  address (Origin "null"), so the server now answers it, and the link opens through Safari
+  like the app's other links. Needs the updated cws-xbloom server code.
+
 ## 2.13.0
 
 New design. Recipes are unchanged: all 5,400 tested combinations give the same numbers as 2.12.3.

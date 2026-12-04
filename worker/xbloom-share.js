@@ -33,7 +33,9 @@ export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
     const cors = {
-      "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
+      // The iPhone (Scriptable) version runs the page without a web address, so its
+      // requests arrive with Origin "null"; answer those with "*" so the phone accepts it.
+      "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ((origin === "null" || !origin) ? "*" : ALLOWED_ORIGINS[0]),
       "Access-Control-Allow-Methods": "POST, OPTIONS",
       "Access-Control-Allow-Headers": "content-type",
       "Vary": "Origin",

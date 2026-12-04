@@ -9,5 +9,5 @@ Turns a CWS recipe into an xBloom share link that opens in the official xBloom a
 4. Settings > Variables and Secrets > Add, type Secret:
    `XBLOOM_EMAIL` and `XBLOOM_PASSWORD` (the new account). Deploy.
 5. Open `https://cws-xbloom.<your-subdomain>.workers.dev/` - it should show `{"ok":true,...}`.
-6. Put `https://cws-xbloom.<your-subdomain>.workers.dev/xbloom` in `XBLOOM_SHARE_API` in brew.html.
+6. Live at `https://cws-xbloom.amalwahieb.workers.dev/xbloom`, set in `XBLOOM_SHARE_API` in brew.html.
    The "Open in the xBloom app" button stays hidden until this is set.

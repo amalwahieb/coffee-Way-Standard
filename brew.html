@@ -273,8 +273,9 @@ h1{font-family:'Space Grotesk',system-ui,sans-serif;font-size:24px;font-weight:7
 .tov-eyebrow,.tov-state{font-family:'Space Grotesk',sans-serif}
 .tov-btn{border-radius:18px;font-family:'Space Grotesk',sans-serif;font-size:15px;background:var(--panel)}
 #byline{font-family:'Space Grotesk',sans-serif;font-size:12px;letter-spacing:0;text-transform:none;color:var(--creamSoft);margin:0 4px 14px}
-.seg:has([data-key=goal]){grid-template-columns:1fr;display:grid}
-.seg:has([data-key=goal]) .seg-btn{min-height:52px;text-align:start;padding:8px 16px;font-size:15px}
+.seg:has([data-key=goal]){grid-template-columns:repeat(2,minmax(0,1fr));display:grid}
+.seg:has([data-key=goal]) .seg-btn{min-height:56px;padding:8px 10px;font-size:14px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.seg:has([data-key=goal]) .seg-btn:last-child:nth-child(odd){grid-column:span 2}
 .seg:has([data-key=process]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .gscale-head .gscale-lvl,.gscale-head b,.gscale-head strong{font-family:'Space Grotesk',sans-serif}
 .gscale-head{font-family:'Space Grotesk',sans-serif}

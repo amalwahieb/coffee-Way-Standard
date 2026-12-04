@@ -98,7 +98,7 @@ function clean(r) {
 async function mint(r, env) {
   const payload = {
     theName: r.name,
-    theColor: "#E08A44",
+    theColor: "#C9D5B8",
     dose: r.dose,
     grandWater: r.ratio,
     grinderSize: Math.round(r.grind),
@@ -114,7 +114,6 @@ async function mint(r, env) {
     appPlace: [4],
     isShortcuts: 2,
     pourCount: r.pours.length,
-    createTimeStamp: Date.now(),
     pourDataJSONStr: JSON.stringify(r.pours.map((p, i) => ({
       theName: i === 0 ? "Bloom" : "Pour " + (i + 1),
       volume: p.volume,
@@ -126,12 +125,23 @@ async function mint(r, env) {
       isEnableVibrationAfter: 2,
     }))),
   };
-  let added = await authed("tuRecipeAdd.tuhtml", payload, env);
-  if (!added || added.result !== "success") {
-    session = null;                                   // token may have expired: log in again once
-    added = await authed("tuRecipeAdd.tuhtml", payload, env);
+  // Try the recipe as it is; if xBloom refuses, log in again once (token may have
+  // expired); if it still refuses a half-step ratio, send the nearest whole ratio.
+  const tries = [payload];
+  if (!Number.isInteger(payload.grandWater)) tries.push({ ...payload, grandWater: Math.round(payload.grandWater) });
+  let added = null;
+  for (let t = 0; t < tries.length; t++) {
+    added = await authed("tuRecipeAdd.tuhtml", tries[t], env);
+    if (added && added.result === "success" && added.tableId) break;
+    console.error("add attempt " + (t + 1) + " refused:", added && added.result, "|", added && added.info, "| ratio", tries[t].grandWater);
+    if (t === 0) {
+      session = null;
+      added = await authed("tuRecipeAdd.tuhtml", tries[t], env);
+      if (added && added.result === "success" && added.tableId) break;
+      console.error("add attempt 1 after new login refused:", added && added.result, "|", added && added.info);
+    }
   }
-  if (!added || added.result !== "success" || !added.tableId) throw new Error("add: " + (added && added.result));
+  if (!added || added.result !== "success" || !added.tableId) throw new Error("add: " + (added && added.result) + " | " + (added && added.info));
   const listed = await authed("tuMyTeaRecipeCreated.tuhtml", { pageNumber: 1, countPerPage: 30, adaptedModel: r.model }, env);
   const row = ((listed && listed.list) || []).find((x) => String(x.tableId) === String(added.tableId));
   if (!row || typeof row.shareRecipeLink !== "string" || row.shareRecipeLink.indexOf("https://share-h5.xbloom.com/") !== 0)

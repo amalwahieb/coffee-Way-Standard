@@ -1,3 +1,30 @@
+## 2.14.0
+
+Recipes checked against what other brewers publish. Only the recipes below change; every
+other combination of the 5,400 tested gives the same numbers as before.
+
+- xBloom, from 1,899 public recipes in xBloom's own catalogue:
+  - Grind was far too fine (36). Studio now starts around 55 (light 53, dark 57), iced
+    about 4 steps finer (around 50), matching where the community brews.
+  - Temperature is 1°C above the recipe instead of 2°C below (medium roast about 92-94°C,
+    still capped at 95°C).
+  - Hot recipes bloom with 3x the dose (45ml for 15g), taken from the first pour, so the
+    total is unchanged.
+- xBloom Studio / Original choice on the Machine page. The Original uses its own grind scale
+  (pour-over around 19-27) and the recipe is sent as an Original recipe.
+- Classic (Hoffmann) is now 1:16.7 at Balanced at every dose, as in Hoffmann's own recipe.
+  Small doses used to come out stronger (1:15.3 at 15g). At big doses the first pour gets a
+  few more seconds so it stays a pace a person can pour.
+- AeroPress: Balanced is now about 1:15 (was 1:13), with a steep until 2:00 before pressing
+  (was about 1:25). Largest dose 36g so the water still fits an AeroPress XL.
+- Cup size: choose how much coffee you want in the cup and the app works out the dose.
+- QR code next to the xBloom link, to open the recipe on another phone.
+
+Tests
+- 14-cupsize.js: cup size within 4ml for every brewer, brew style and serve; QR structure.
+- 15-community.js: xBloom grind, temperature, bloom and model; Hoffmann 1:16.7; AeroPress
+  ratio, steep time and capacity.
+
 ## 2.13.1
 
 - "Open in the xBloom app" works in the iPhone (Scriptable) app: the page there has no web

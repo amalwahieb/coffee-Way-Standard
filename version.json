@@ -1,4 +1,4 @@
 {
-  "version": "2.13.1",
-  "notes": "Open in the xBloom app now works in the iPhone app."
+  "version": "2.14.0",
+  "notes": "Recipes checked against published ones: xBloom grind, temperature and bloom fixed, xBloom Original supported, Hoffmann Classic at 1:16.7, AeroPress at about 1:15. New: set a cup size, QR code for xBloom."
 }

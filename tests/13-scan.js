@@ -44,4 +44,19 @@ if (none.found !== 0) R.flag("scan-noise", "found " + none.found + " fields in u
 // every id it returns exists in the app's lists
 const ids = { origin: H.ORIGINS.map(o => o.id), process: H.PROCESSES.map(p => p.id), roast: H.ROASTS.map(r => r.id) };
 cases.forEach(c => { const r = H.readBag(c.text, today); Object.keys(ids).forEach(k => { R.count(); if (r[k] && ids[k].indexOf(r[k]) < 0) R.flag("scan-id", c.name + ": unknown " + k + " id " + r[k]); }); });
+// labels that list flavours without a "Notes" heading (Black Knight Adham, Dec 2026)
+[
+  { name: "unlabelled flavour list", text: ["Black Knight", "Blend", "- Honey", "- Caramel", "- Nuts", "ADHAM", "Acidity 3.75/10"].join(NL),
+    want: { kind: "blend", notes: "honey, caramel, nuts" } },
+  { name: "noisy photo text", text: ["Black Knight Blend - Honey cre! ADHAM 32*: /3.75| Acidity", "Blend ES = Honey examet AADHAM", "-Nuts"].join(NL),
+    want: { kind: "blend", notes: "honey, nuts" } },
+  { name: "honey process is not a note", text: ["Costa Rica Tarrazu", "Honey process", "Medium roast"].join(NL),
+    want: { process: "honey", notes: undefined } },
+].forEach(c => {
+  const r = H.readBag(c.text, today);
+  Object.keys(c.want).forEach(k => {
+    R.count();
+    if (r[k] !== c.want[k]) R.flag("scan-" + k, c.name + ": " + k + " = " + JSON.stringify(r[k]) + ", expected " + JSON.stringify(c.want[k]));
+  });
+});
 process.exit(R.done());

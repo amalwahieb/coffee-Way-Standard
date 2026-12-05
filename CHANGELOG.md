@@ -1,3 +1,12 @@
+## 2.14.2
+
+- Bag scanner reads photos better: the reader now looks for text blocks across the whole label
+  instead of treating the photo as one paragraph, and reads it twice (in grey, and in a
+  version that turns white letters on red, black or other colours into clear text).
+- Flavour lists without a "Notes" heading (for example "- Honey - Caramel - Nuts") fill the
+  tasting notes, in English or Arabic. "Honey process" still counts as the process, not a note.
+- On Android phones the paste instructions point to Samsung Gallery's text icon or Google Lens.
+
 ## 2.14.1
 
 - Brew styles reordered: Everyday and Classic (Hoffmann) on the first row, the two Kasuya 4:6

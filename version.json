@@ -1,4 +1,4 @@
 {
-  "version": "2.14.1",
-  "notes": "Brew styles reordered: Classic sits next to Everyday, the two Kasuya styles share a row."
+  "version": "2.14.2",
+  "notes": "Bag scanner reads photos better and picks up flavour lists like Honey, Caramel, Nuts."
 }

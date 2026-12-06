@@ -1,4 +1,4 @@
 {
-  "version": "2.14.2",
-  "notes": "Bag scanner reads photos better and picks up flavour lists like Honey, Caramel, Nuts."
+  "version": "2.15.0",
+  "notes": "New: Send to my Fellow Aiden. One tap saves the recipe as a profile on your Aiden, with a share link and QR code."
 }

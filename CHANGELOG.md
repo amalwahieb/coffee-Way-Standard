@@ -1,3 +1,14 @@
+## 2.15.0
+
+- **Send to my Fellow Aiden.** On the Machine page with Fellow Aiden selected, one tap saves the
+  recipe as a profile on your Aiden (named like "CWS Ethiopia Medium Everyday 15g"). Only the
+  latest CWS profile is kept, so the brewer's list does not fill up. A brew.link share link and
+  QR code let someone with their own Aiden add the same profile.
+- Server (Cloudflare worker) version 6: new /aiden route and a read-only /aiden/check. Needs the
+  FELLOW_EMAIL and FELLOW_PASSWORD secrets. Fellow has no official API; this uses the calls the
+  Fellow app makes, as used by the open-source fellow-aiden library.
+- Aiden card note now ends with a full stop when the pulses are equal.
+
 ## 2.14.2
 
 - Bag scanner reads photos better: the reader now looks for text blocks across the whole label

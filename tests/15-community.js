@@ -54,4 +54,16 @@ if (t < 92 || t > 95) R.flag("xb-temp", "medium washed hot is " + t + "C, commun
 R.count();
 const big = H.buildRecipe(H.base({ brewer: "aeropress", dose: 36 }));
 if (big.totalWater > 595) R.flag("aeropress", "36g needs " + big.totalWater + "ml, over an AeroPress XL");
+// Fellow Aiden profile sent by "Send to my Fellow Aiden" stays inside the Aiden's limits
+// (ratio 14-20 and bloom ratio 1-3 in half steps, 1-10 pulses 5-60s apart, 50-99C in half steps)
+const half = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi && Math.round(v * 2) === v * 2;
+H.GOALS.forEach(g => ["light", "balanced", "strong"].forEach(s => [12, 15, 30, 60].forEach(d => ["flat", "desc", "asc"].forEach(tp => {
+  Object.assign(st, { machine: "aiden", machineOn: true, goal: g.id, strength: s, dose: d, tempProfile: tp, serve: "hot", roast: "medium", kind: "single", origin: "ethiopia" });
+  H.machinePanel(); const a = H.aidenLast();
+  R.count();
+  const ok = a && half(a.ratio, 14, 20) && half(a.bloomRatio, 1, 3) && Number.isInteger(a.bloomDuration) && a.bloomDuration >= 1 && a.bloomDuration <= 120 &&
+    half(a.bloomTemperature, 50, 99) && Number.isInteger(a.pulses) && a.pulses >= 1 && a.pulses <= 10 && Number.isInteger(a.interval) && a.interval >= 5 && a.interval <= 60 &&
+    a.temps.length === a.pulses && a.temps.every(t => half(t, 50, 99)) && /^[A-Za-z0-9 .,:()+-]{1,46}$/.test(a.title);
+  if (!ok) R.flag("aiden-profile", g.id + " " + s + " " + d + "g " + tp + ": " + JSON.stringify(a));
+}))));
 process.exit(R.done());

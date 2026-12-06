@@ -7,6 +7,9 @@
 //   XBLOOM_EMAIL     the CWS xBloom account email
 //   XBLOOM_PASSWORD  its password
 //
+//   FELLOW_EMAIL     the Fellow account email that owns your Aiden (optional)
+//   FELLOW_PASSWORD  its password
+//
 // xBloom has no official API. This uses the same calls the xBloom app makes,
 // as documented by several open-source projects. It can stop working if xBloom
 // changes them.
@@ -42,12 +45,13 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
-    if (url.pathname === "/" && request.method === "GET") return reply({ ok: true, service: "cws-xbloom" }, 200, cors);
+    if (url.pathname === "/" && request.method === "GET") return reply({ ok: true, service: "cws-xbloom", version: 6 }, 200, cors);
     if (url.pathname === "/hubstats" && request.method === "GET") {
       if (limited("stats:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
       try { return reply(await hubStats(url.searchParams), 200, cors); }
       catch (e) { return reply({ error: "hub_failed", detail: String(e && e.message) }, 502, cors); }
     }
+    if (url.pathname === "/aiden" && request.method === "POST") return aidenRoute(request, env, origin, cors);
     if (url.pathname !== "/xbloom" || request.method !== "POST") return reply({ error: "not_found" }, 404, cors);
     if (origin && !ALLOWED_ORIGINS.includes(origin) && origin !== "null") return reply({ error: "origin" }, 403, cors);
     if (!env.XBLOOM_EMAIL || !env.XBLOOM_PASSWORD) return reply({ error: "not_configured" }, 503, cors);
@@ -268,4 +272,86 @@ async function hubStats(params) {
     } catch (e) { return null; }
   }));
   return { machine, page, columns: "roast,process,ratio,dose,grind,pours,temps,bloomMl,bloomPauseS,totalPauseS,cupType", rows: rows.filter(Boolean) };
+}
+
+// ---------------------------------------------------------------------------
+// Fellow Aiden: save a CWS recipe as a profile on the owner's Aiden and return
+// Fellow's own brew.link share link. Fellow has no official API; these are the
+// calls the Fellow app makes, as used by the open-source fellow-aiden library
+// (github.com/9b/fellow-aiden). They can stop working if Fellow changes them.
+// Only one CWS profile is kept on the Aiden: the previous one is removed first,
+// so the brewer's profile list does not fill up.
+const FELLOW = "https://l8qtmnc692.execute-api.us-west-2.amazonaws.com/v1";
+const FELLOW_UA = { "User-Agent": "Fellow/5 CFNetwork/1568.300.101 Darwin/24.2.0", "Content-Type": "application/json" };
+let fellow = null; // { token, brewer }
+
+async function aidenRoute(request, env, origin, cors) {
+  if (origin && !ALLOWED_ORIGINS.includes(origin) && origin !== "null") return reply({ error: "origin" }, 403, cors);
+  if (!env.FELLOW_EMAIL || !env.FELLOW_PASSWORD) return reply({ error: "not_configured" }, 503, cors);
+  if (limited("aiden:" + (request.headers.get("CF-Connecting-IP") || "unknown"))) return reply({ error: "too_many" }, 429, cors);
+  let body;
+  try { body = await request.json(); } catch { return reply({ error: "bad_json" }, 400, cors); }
+  const prof = cleanAiden(body && body.profile);
+  if (!prof) return reply({ error: "bad_recipe" }, 400, cors);
+  try {
+    return reply(await aidenMint(prof, env), 200, cors);
+  } catch (e) {
+    console.error("aiden failed:", e && e.message);
+    return reply({ error: "aiden_failed", detail: String(e && e.message).slice(0, 200) }, 502, cors);
+  }
+}
+
+// The Aiden's own limits (from the fellow-aiden library's profile checks).
+function cleanAiden(r) {
+  if (!r || typeof r !== "object") return null;
+  const half = (v, lo, hi) => (typeof v === "number" && isFinite(v) && v >= lo && v <= hi && Math.round(v * 2) === v * 2 ? v : null);
+  const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+  const title = ("CWS " + String(r.title || "recipe")).replace(/[^A-Za-z0-9 !@#$%&*+?\/.,:)(-]/g, "").replace(/ +/g, " ").trim().slice(0, 50);
+  const ratio = half(r.ratio, 14, 20), bloomRatio = half(r.bloomRatio, 1, 3), bloomDuration = int(r.bloomDuration, 1, 120);
+  const bloomTemperature = half(r.bloomTemperature, 50, 99), n = int(r.pulses, 1, 10), gap = int(r.interval, 5, 60);
+  const temps = Array.isArray(r.temps) ? r.temps.map((t) => half(t, 50, 99)) : [];
+  if ([ratio, bloomRatio, bloomDuration, bloomTemperature, n, gap].includes(null)) return null;
+  if (temps.length !== n || temps.includes(null)) return null;
+  return {
+    profileType: 0, title, ratio,
+    bloomEnabled: true, bloomRatio, bloomDuration, bloomTemperature,
+    ssPulsesEnabled: true, ssPulsesNumber: n, ssPulsesInterval: gap, ssPulseTemperatures: temps,
+    batchPulsesEnabled: true, batchPulsesNumber: n, batchPulsesInterval: gap, batchPulseTemperatures: temps,
+  };
+}
+
+async function fellowCall(method, path, body, env, retry) {
+  if (!fellow) await fellowLogin(env);
+  const res = await fetch(FELLOW + path, { method, headers: { ...FELLOW_UA, Authorization: "Bearer " + fellow.token }, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401 && !retry) { fellow = null; return fellowCall(method, path, body, env, true); }
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) throw new Error(method + " " + path.split("/").slice(0, 3).join("/") + ": " + res.status + " " + text.slice(0, 120));
+  return data;
+}
+
+async function fellowLogin(env) {
+  const res = await fetch(FELLOW + "/auth/login", { method: "POST", headers: FELLOW_UA, body: JSON.stringify({ email: env.FELLOW_EMAIL, password: env.FELLOW_PASSWORD }) });
+  const data = await res.json().catch(() => ({}));
+  if (!data.accessToken) throw new Error("login: Fellow did not accept the email or password");
+  const dev = await fetch(FELLOW + "/devices?dataType=real", { headers: { ...FELLOW_UA, Authorization: "Bearer " + data.accessToken } }).then((r) => r.json());
+  if (!Array.isArray(dev) || !dev[0] || !dev[0].id) throw new Error("login: no Aiden found on this Fellow account");
+  fellow = { token: data.accessToken, brewer: dev[0].id };
+}
+
+async function aidenMint(prof, env) {
+  if (!fellow) await fellowLogin(env);
+  const base = "/devices/" + fellow.brewer + "/profiles";
+  // remove the previous CWS profile(s) so the Aiden keeps only the latest one
+  try {
+    const list = await fellowCall("GET", base, null, env);
+    for (const p of Array.isArray(list) ? list : []) {
+      if (p && p.id && typeof p.title === "string" && p.title.indexOf("CWS ") === 0 && !p.deletedAt) await fellowCall("DELETE", base + "/" + p.id, null, env).catch(() => {});
+    }
+  } catch (e) { console.error("aiden list:", e && e.message); }
+  const made = await fellowCall("POST", base, prof, env);
+  if (!made || !made.id) throw new Error("create: no profile id");
+  const share = await fellowCall("POST", base + "/" + made.id + "/share", null, env);
+  if (!share || !share.link) throw new Error("share: no link");
+  return { link: share.link, title: prof.title };
 }

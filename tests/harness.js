@@ -101,6 +101,7 @@ function load() {
   // bag scanner (paste text from iPhone Live Text)
   module.exports.readBag       = readBag;
   module.exports.xbLast        = () => XB_LAST;
+  module.exports.aidenLast     = () => AIDEN_LAST;
   module.exports.doseForCup    = doseForCup;
   module.exports.qrMake        = qrMake;
   loaded = true;

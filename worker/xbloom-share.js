@@ -52,6 +52,16 @@ export default {
       catch (e) { return reply({ error: "hub_failed", detail: String(e && e.message) }, 502, cors); }
     }
     if (url.pathname === "/aiden" && request.method === "POST") return aidenRoute(request, env, origin, cors);
+    // read-only check: signs in to Fellow and counts profiles on the Aiden, changes nothing
+    if (url.pathname === "/aiden/check" && request.method === "GET") {
+      if (!env.FELLOW_EMAIL || !env.FELLOW_PASSWORD) return reply({ ok: false, step: "secrets", error: "FELLOW_EMAIL or FELLOW_PASSWORD missing" }, 200, cors);
+      if (limited("check:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
+      try {
+        fellow = null; await fellowLogin(env);
+        const list = await fellowCall("GET", "/devices/" + fellow.brewer + "/profiles", null, env);
+        return reply({ ok: true, signedIn: true, aidenFound: true, profiles: Array.isArray(list) ? list.length : null }, 200, cors);
+      } catch (e) { return reply({ ok: false, error: String(e && e.message).slice(0, 200) }, 200, cors); }
+    }
     if (url.pathname !== "/xbloom" || request.method !== "POST") return reply({ error: "not_found" }, 404, cors);
     if (origin && !ALLOWED_ORIGINS.includes(origin) && origin !== "null") return reply({ error: "origin" }, 403, cors);
     if (!env.XBLOOM_EMAIL || !env.XBLOOM_PASSWORD) return reply({ error: "not_configured" }, 503, cors);

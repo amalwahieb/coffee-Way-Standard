@@ -45,7 +45,7 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     const url = new URL(request.url);
-    if (url.pathname === "/" && request.method === "GET") return reply({ ok: true, service: "cws-xbloom", version: 6 }, 200, cors);
+    if (url.pathname === "/" && request.method === "GET") return reply({ ok: true, service: "cws-xbloom", version: 7 }, 200, cors);
     if (url.pathname === "/hubstats" && request.method === "GET") {
       if (limited("stats:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
       try { return reply(await hubStats(url.searchParams), 200, cors); }
@@ -53,13 +53,23 @@ export default {
     }
     if (url.pathname === "/aiden" && request.method === "POST") return aidenRoute(request, env, origin, cors);
     // read-only check: signs in to Fellow and counts profiles on the Aiden, changes nothing
+    // the brewers on the Fellow account, so the app can ask which one to send to
+    if (url.pathname === "/aiden/devices" && request.method === "GET") {
+      if (!env.FELLOW_EMAIL || !env.FELLOW_PASSWORD) return reply({ error: "not_configured" }, 503, cors);
+      if (limited("devs:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
+      try {
+        fellow = null; await fellowLogin(env);
+        return reply({ devices: fellow.devices.map((d) => ({ id: d.id, name: d.name, online: onlineOf(d.raw) })) }, 200, cors);
+      } catch (e) { return reply({ error: "aiden_failed", detail: String(e && e.message).slice(0, 200) }, 502, cors); }
+    }
     if (url.pathname === "/aiden/check" && request.method === "GET") {
       if (!env.FELLOW_EMAIL || !env.FELLOW_PASSWORD) return reply({ ok: false, step: "secrets", error: "FELLOW_EMAIL or FELLOW_PASSWORD missing" }, 200, cors);
       if (limited("check:" + (request.headers.get("CF-Connecting-IP") || "x"))) return reply({ error: "too_many" }, 429, cors);
       try {
         fellow = null; await fellowLogin(env);
         const list = await fellowCall("GET", "/devices/" + fellow.brewer + "/profiles", null, env);
-        return reply({ ok: true, signedIn: true, aidenFound: true, profiles: Array.isArray(list) ? list.length : null }, 200, cors);
+        return reply({ ok: true, signedIn: true, aidenFound: true, profiles: Array.isArray(list) ? list.length : null,
+          brewers: fellow.devices.map((d) => ({ name: d.name, online: onlineOf(d.raw), fields: Object.keys(d.raw || {}).slice(0, 60) })) }, 200, cors);
       } catch (e) { return reply({ ok: false, error: String(e && e.message).slice(0, 200) }, 200, cors); }
     }
     if (url.pathname !== "/xbloom" || request.method !== "POST") return reply({ error: "not_found" }, 404, cors);
@@ -304,7 +314,8 @@ async function aidenRoute(request, env, origin, cors) {
   const prof = cleanAiden(body && body.profile);
   if (!prof) return reply({ error: "bad_recipe" }, 400, cors);
   try {
-    return reply(await aidenMint(prof, env), 200, cors);
+    const deviceId = typeof (body && body.device) === "string" ? body.device.slice(0, 80) : "";
+    return reply(await aidenMint(prof, env, deviceId), 200, cors);
   } catch (e) {
     console.error("aiden failed:", e && e.message);
     return reply({ error: "aiden_failed", detail: String(e && e.message).slice(0, 200) }, 502, cors);
@@ -346,12 +357,13 @@ async function fellowLogin(env) {
   if (!data.accessToken) throw new Error("login: Fellow did not accept the email or password");
   const dev = await fetch(FELLOW + "/devices?dataType=real", { headers: { ...FELLOW_UA, Authorization: "Bearer " + data.accessToken } }).then((r) => r.json());
   if (!Array.isArray(dev) || !dev[0] || !dev[0].id) throw new Error("login: no Aiden found on this Fellow account");
-  fellow = { token: data.accessToken, brewer: dev[0].id };
+  fellow = { token: data.accessToken, brewer: dev[0].id, devices: dev.filter((d) => d && d.id).map((d) => ({ id: String(d.id), name: String(d.displayName || "Aiden").slice(0, 40), raw: d })) };
 }
 
-async function aidenMint(prof, env) {
+async function aidenMint(prof, env, deviceId) {
   if (!fellow) await fellowLogin(env);
-  const base = "/devices/" + fellow.brewer + "/profiles";
+  const dev = fellow.devices.find((d) => d.id === deviceId) || fellow.devices[0];
+  const base = "/devices/" + dev.id + "/profiles";
   // remove the previous CWS profile(s) so the Aiden keeps only the latest one
   try {
     const list = await fellowCall("GET", base, null, env);
@@ -363,5 +375,12 @@ async function aidenMint(prof, env) {
   if (!made || !made.id) throw new Error("create: no profile id");
   const share = await fellowCall("POST", base + "/" + made.id + "/share", null, env);
   if (!share || !share.link) throw new Error("share: no link");
-  return { link: share.link, title: prof.title };
+  return { link: share.link, title: prof.title, device: dev.name };
+}
+
+// Fellow's device record has no documented "online" field; use one if it is there.
+function onlineOf(d) {
+  if (!d || typeof d !== "object") return null;
+  for (const k of ["isOnline", "online", "connected", "isConnected"]) if (typeof d[k] === "boolean") return d[k];
+  return null;
 }

@@ -1,3 +1,10 @@
+## 2.15.1
+
+- Fellow Aiden: when the Fellow account has more than one brewer, the Machine page asks which
+  one to send to (remembered for next time). Before, it always went to the first brewer on the
+  account, even an offline one. Only the latest CWS profile is kept on each brewer.
+- Server version 7: /aiden/devices lists the brewers; /aiden takes the chosen one.
+
 ## 2.15.0
 
 - **Send to my Fellow Aiden.** On the Machine page with Fellow Aiden selected, one tap saves the

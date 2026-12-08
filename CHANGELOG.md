@@ -1,3 +1,11 @@
+## 2.15.2
+
+- Machine page temperature shapes (Same temp / Hot → cooler / Cool → hotter): the explanations
+  now say what the evidence supports. UC Davis research (Batali, Ristenpart and Guinard,
+  Scientific Reports 2020) found that between 87 and 93°C the cup tastes almost the same once
+  strength (TDS) and extraction (PE) match. Same temp is the recommended default; the other two
+  are described as brewer practices with a small effect at most. Recipe numbers unchanged.
+
 ## 2.15.1
 
 - Fellow Aiden: when the Fellow account has more than one brewer, the Machine page asks which
